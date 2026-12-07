@@ -1,0 +1,140 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="fw-bold">Place Order</h1>
+        <p class="text-muted">
+            {% if current_user.role == 'customer' %}
+            Order products from retailers
+            {% elif current_user.role == 'retailer' %}
+            Order products from wholesalers
+            {% elif current_user.role == 'wholesaler' %}
+            Order products from manufacturers
+            {% endif %}
+        </p>
+    </div>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1"></i> Back to Dashboard
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-lg-8 mx-auto">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <form method="POST" action="{{ url_for('place_order') }}" id="order-form">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="mb-4">
+                        <label class="form-label">Select Supplier</label>
+                        {{ form.supplier_id(class="d-none") }}
+                        <div class="row">
+                            {% for supplier in suppliers %}
+                            <div class="col-md-6 mb-3">
+                                <div class="card border h-100 supplier-card" data-supplier-id="{{ supplier.id }}">
+                                    <div class="card-body">
+                                        <div class="form-check">
+                                            <input class="form-check-input supplier-radio" type="radio" 
+                                                   name="supplier_radio" 
+                                                   id="supplier_{{ supplier.id }}" 
+                                                   value="{{ supplier.id }}" 
+                                                   required>
+                                            <label class="form-check-label" for="supplier_{{ supplier.id }}">
+                                                <div class="d-flex align-items-center">
+                                                    <div class="rounded-circle 
+                                                        {% if supplier.role == 'retailer' %}
+                                                        bg-success
+                                                        {% elif supplier.role == 'wholesaler' %}
+                                                        bg-info
+                                                        {% elif supplier.role == 'manufacturer' %}
+                                                        bg-warning
+                                                        {% endif %}
+                                                        p-2 me-2 d-flex align-items-center justify-content-center" 
+                                                        style="width: 40px; height: 40px;">
+                                                        <i class="fas 
+                                                            {% if supplier.role == 'retailer' %}
+                                                            fa-store
+                                                            {% elif supplier.role == 'wholesaler' %}
+                                                            fa-warehouse
+                                                            {% elif supplier.role == 'manufacturer' %}
+                                                            fa-industry
+                                                            {% endif %}
+                                                            text-white"></i>
+                                                    </div>
+                                                    <div>
+                                                        <h6 class="mb-0">{{ supplier.company_name or supplier.username }}</h6>
+                                                        <small class="text-muted">{{ supplier.email }}</small>
+                                                    </div>
+                                                </div>
+                                            </label>
+                                        </div>
+                                        
+                                        {% set inventory_count = supplier.inventory|selectattr('quantity', 'gt', 0)|list|count %}
+                                        {% if inventory_count == 0 %}
+                                        <div class="mt-2 small text-warning">
+                                            <i class="fas fa-exclamation-triangle me-1"></i> No products currently available
+                                        </div>
+                                        {% else %}
+                                        <div class="mt-2 small text-success">
+                                            <i class="fas fa-check-circle me-1"></i> {{ inventory_count }} products available
+                                        </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                            
+                            {% if suppliers|length == 0 %}
+                            <div class="col-12">
+                                <div class="alert alert-warning">
+                                    <i class="fas fa-exclamation-triangle me-2"></i>
+                                    No suppliers are currently available. Please try again later.
+                                </div>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label for="customer_notes" class="form-label">{{ form.customer_notes.label }}</label>
+                        {{ form.customer_notes(class="form-control", rows=3, placeholder="Any special instructions or notes for this order") }}
+                    </div>
+                    
+                    <div class="d-grid">
+                        {{ form.submit(class="btn btn-primary btn-lg") }}
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <div class="card border-0 shadow-sm mt-4">
+            <div class="card-body">
+                <h5 class="card-title">How Ordering Works</h5>
+                <div class="order-flow">
+                    <div class="order-flow-step active">
+                        <h6>1. Select Supplier</h6>
+                        <p class="text-muted">Choose your supplier from the available options.</p>
+                    </div>
+                    <div class="order-flow-step pending">
+                        <h6>2. Add Products</h6>
+                        <p class="text-muted">After selecting a supplier, you'll be able to choose products to add to your order.</p>
+                    </div>
+                    <div class="order-flow-step pending">
+                        <h6>3. Review & Submit</h6>
+                        <p class="text-muted">Review your order details and submit your order.</p>
+                    </div>
+                    <div class="order-flow-step pending">
+                        <h6>4. Track Order</h6>
+                        <p class="text-muted">Once your order is placed, you can track its status from your dashboard.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/orders.js') }}"></script>
+{% endblock %}

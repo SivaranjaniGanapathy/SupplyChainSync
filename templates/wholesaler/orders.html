@@ -1,0 +1,292 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="fw-bold">Wholesaler Orders Management</h1>
+        <p class="text-muted">Process and manage retailer orders</p>
+    </div>
+    <div>
+        <a href="{{ url_for('place_order') }}" class="btn btn-primary">
+            <i class="fas fa-cart-plus me-1"></i> Order from Manufacturer
+        </a>
+    </div>
+</div>
+
+<ul class="nav nav-tabs" id="ordersTab" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="incoming-tab" data-bs-toggle="tab" data-bs-target="#incoming" type="button" role="tab" aria-controls="incoming" aria-selected="true">
+            <i class="fas fa-inbox me-1"></i> Incoming Orders (From Retailers)
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="outgoing-tab" data-bs-toggle="tab" data-bs-target="#outgoing" type="button" role="tab" aria-controls="outgoing" aria-selected="false">
+            <i class="fas fa-paper-plane me-1"></i> Outgoing Orders (To Manufacturers)
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content mb-4" id="ordersTabContent">
+    <div class="tab-pane fade show active" id="incoming" role="tabpanel" aria-labelledby="incoming-tab">
+        <div class="card border-0 shadow-sm border-top-0">
+            <div class="card-header bg-transparent">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-clipboard-list me-2"></i>Incoming Orders from Retailers</h5>
+                    <div class="input-group w-auto">
+                        <span class="input-group-text bg-transparent border-end-0">
+                            <i class="fas fa-search"></i>
+                        </span>
+                        <input type="text" class="form-control border-start-0" id="incoming-order-filter" placeholder="Search orders...">
+                    </div>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                {% set incoming_orders = orders|selectattr('supplier_id', 'equalto', current_user.id)|list %}
+                {% if incoming_orders %}
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0" id="incoming-orders-table">
+                        <thead>
+                            <tr>
+                                <th>Order #</th>
+                                <th>Retailer</th>
+                                <th>Date</th>
+                                <th>Status</th>
+                                <th>Total</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for order in incoming_orders %}
+                            <tr>
+                                <td class="order-number">{{ order.order_number }}</td>
+                                <td class="customer-name">{{ order.customer.username }}</td>
+                                <td>{{ order.created_at.strftime('%Y-%m-%d') }}</td>
+                                <td class="order-status">
+                                    <span class="badge bg-{{ 
+                                        'warning' if order.status == 'pending' else
+                                        'info' if order.status == 'processing' else
+                                        'primary' if order.status == 'shipped' else
+                                        'success' if order.status == 'delivered' else
+                                        'danger'
+                                    }}">
+                                        {{ order.status | capitalize }}
+                                    </span>
+                                </td>
+                                <td>${{ "%.2f"|format(order.total_amount) }}</td>
+                                <td>
+                                    <button type="button" class="btn btn-sm btn-outline-primary view-order-details" data-bs-toggle="modal" data-bs-target="#orderDetailModal" data-order-id="{{ order.id }}">
+                                        <i class="fas fa-eye"></i> Details
+                                    </button>
+                                    
+                                    {% if order.status == 'pending' %}
+                                    <form action="{{ url_for('process_order', order_id=order.id) }}" method="post" class="d-inline">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-success process-order">
+                                            <i class="fas fa-check"></i> Process
+                                        </button>
+                                    </form>
+                                    {% elif order.status == 'processing' %}
+                                    <form action="{{ url_for('complete_order', order_id=order.id) }}" method="post" class="d-inline">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-primary complete-order">
+                                            <i class="fas fa-shipping-fast"></i> Ship
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-5">
+                    <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                    <p>No incoming orders found.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="tab-pane fade" id="outgoing" role="tabpanel" aria-labelledby="outgoing-tab">
+        <div class="card border-0 shadow-sm border-top-0">
+            <div class="card-header bg-transparent">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-paper-plane me-2"></i>Outgoing Orders to Manufacturers</h5>
+                    <div class="input-group w-auto">
+                        <span class="input-group-text bg-transparent border-end-0">
+                            <i class="fas fa-search"></i>
+                        </span>
+                        <input type="text" class="form-control border-start-0" id="outgoing-order-filter" placeholder="Search orders...">
+                    </div>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                {% set outgoing_orders = orders|selectattr('customer_id', 'equalto', current_user.id)|list %}
+                {% if outgoing_orders %}
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0" id="outgoing-orders-table">
+                        <thead>
+                            <tr>
+                                <th>Order #</th>
+                                <th>Manufacturer</th>
+                                <th>Date</th>
+                                <th>Status</th>
+                                <th>Total</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for order in outgoing_orders %}
+                            <tr>
+                                <td class="order-number">{{ order.order_number }}</td>
+                                <td class="supplier-name">{{ order.supplier.username }}</td>
+                                <td>{{ order.created_at.strftime('%Y-%m-%d') }}</td>
+                                <td class="order-status">
+                                    <span class="badge bg-{{ 
+                                        'warning' if order.status == 'pending' else
+                                        'info' if order.status == 'processing' else
+                                        'primary' if order.status == 'shipped' else
+                                        'success' if order.status == 'delivered' else
+                                        'danger'
+                                    }}">
+                                        {{ order.status | capitalize }}
+                                    </span>
+                                </td>
+                                <td>${{ "%.2f"|format(order.total_amount) }}</td>
+                                <td>
+                                    <button type="button" class="btn btn-sm btn-outline-primary view-order-details" data-bs-toggle="modal" data-bs-target="#orderDetailModal" data-order-id="{{ order.id }}">
+                                        <i class="fas fa-eye"></i> Details
+                                    </button>
+                                    
+                                    {% if order.status == 'shipped' %}
+                                    <form action="{{ url_for('receive_order', order_id=order.id) }}" method="post" class="d-inline">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-success receive-order">
+                                            <i class="fas fa-check"></i> Received
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-5">
+                    <i class="fas fa-paper-plane fa-3x text-muted mb-3"></i>
+                    <p>No outgoing orders found.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-transparent">
+                <h5 class="mb-0"><i class="fas fa-chart-pie me-2"></i>Order Status Distribution</h5>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="orderStatusChart" 
+                        data-statuses="{{ ['pending', 'processing', 'shipped', 'delivered', 'cancelled']|tojson }}"
+                        data-counts="{{ [
+                            orders|selectattr('status', 'equalto', 'pending')|list|length,
+                            orders|selectattr('status', 'equalto', 'processing')|list|length,
+                            orders|selectattr('status', 'equalto', 'shipped')|list|length,
+                            orders|selectattr('status', 'equalto', 'delivered')|list|length,
+                            orders|selectattr('status', 'equalto', 'cancelled')|list|length
+                        ]|tojson }}">
+                    </canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-transparent">
+                <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Supply Chain Process</h5>
+            </div>
+            <div class="card-body">
+                <div class="supply-chain" data-active-step="1">
+                    <div class="supply-chain-step">
+                        <i class="fas fa-user text-light"></i>
+                    </div>
+                    <div class="supply-chain-step">
+                        <i class="fas fa-store text-light"></i>
+                    </div>
+                    <div class="supply-chain-step active">
+                        <i class="fas fa-warehouse text-light"></i>
+                    </div>
+                    <div class="supply-chain-step">
+                        <i class="fas fa-industry text-light"></i>
+                    </div>
+                </div>
+                <div class="row text-center mt-2">
+                    <div class="col-3">
+                        <small class="text-muted d-block">Customer</small>
+                        <small>End User</small>
+                    </div>
+                    <div class="col-3">
+                        <small class="text-muted d-block">Retailer</small>
+                        <small>Orders from You</small>
+                    </div>
+                    <div class="col-3">
+                        <small class="text-muted d-block">Wholesaler</small>
+                        <small>You Are Here</small>
+                    </div>
+                    <div class="col-3">
+                        <small class="text-muted d-block">Manufacturer</small>
+                        <small>Your Supplier</small>
+                    </div>
+                </div>
+                
+                <div class="mt-4">
+                    <h6>Your Role as Wholesaler:</h6>
+                    <ul>
+                        <li>Receive orders from retailers</li>
+                        <li>Check your inventory for stock availability</li>
+                        <li>If stock is low, system automatically orders from manufacturer</li>
+                        <li>Ship products to retailers when ready</li>
+                        <li>Maintain adequate inventory levels</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block content_after %}
+<!-- Order Detail Modal -->
+<div class="modal fade" id="orderDetailModal" tabindex="-1" aria-labelledby="orderDetailModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content border-0">
+            <div class="modal-header">
+                <h5 class="modal-title" id="orderDetailModalLabel">Order Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Order details will be loaded here -->
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2">Loading order details...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/orders.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

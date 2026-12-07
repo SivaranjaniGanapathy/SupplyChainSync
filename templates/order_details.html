@@ -1,0 +1,200 @@
+<div class="order-details">
+    <div class="mb-4">
+        <div class="d-flex justify-content-between align-items-center">
+            <h2 class="mb-0">Order #{{ order.order_number }}</h2>
+            <span class="badge bg-{{ 
+                'warning' if order.status == 'pending' else
+                'info' if order.status == 'processing' else
+                'primary' if order.status == 'shipped' else
+                'success' if order.status == 'delivered' else
+                'danger'
+            }} fs-6">{{ order.status | capitalize }}</span>
+        </div>
+        <div class="text-muted">
+            Placed on {{ order.created_at.strftime('%Y-%m-%d %H:%M') }}
+        </div>
+    </div>
+    
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="fas fa-user me-2"></i>Customer</h5>
+                    <p class="mb-1"><strong>{{ order.customer.username }}</strong></p>
+                    <p class="mb-1">{{ order.customer.email }}</p>
+                    {% if order.customer.company_name %}
+                    <p class="mb-0">{{ order.customer.company_name }}</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="fas fa-building me-2"></i>Supplier</h5>
+                    <p class="mb-1"><strong>{{ order.supplier.username }}</strong></p>
+                    <p class="mb-1">{{ order.supplier.email }}</p>
+                    {% if order.supplier.company_name %}
+                    <p class="mb-0">{{ order.supplier.company_name }}</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-transparent">
+            <h5 class="mb-0"><i class="fas fa-shopping-cart me-2"></i>Order Items</h5>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>Details</th>
+                            <th>Quantity</th>
+                            <th>Unit Price</th>
+                            <th>Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in order.items %}
+                        <tr>
+                            <td>
+                                <div class="fw-bold">{{ item.product.name }}</div>
+                                <small class="text-muted">SKU: {{ item.product.sku }}</small>
+                            </td>
+                            <td>
+                                <div class="d-flex flex-column">
+                                    <small>
+                                        <strong>Category:</strong> {{ item.product.category|format_category }}
+                                    </small>
+                                    
+                                    <small>
+                                        <strong>Gender:</strong> {{ item.product.gender|format_gender }}
+                                    </small>
+                                    
+                                    <small>
+                                        <strong>Size:</strong> {{ item.product.size|product_attr }}
+                                    </small>
+                                    
+                                    <small>
+                                        <strong>Color:</strong> 
+                                        {% if item.product.color %}
+                                        <span style="display: inline-block; width: 12px; height: 12px; border-radius: 50%; background-color: {{ item.product.color }}; margin-right: 3px;"></span>
+                                        {{ item.product.color }}
+                                        {% else %}
+                                        N/A
+                                        {% endif %}
+                                    </small>
+                                    
+                                    <small>
+                                        <strong>Pattern:</strong> {{ item.product.pattern|product_attr }}
+                                    </small>
+                                </div>
+                            </td>
+                            <td>{{ item.quantity }}</td>
+                            <td>${{ "%.2f"|format(item.unit_price) }}</td>
+                            <td>${{ "%.2f"|format(item.quantity * item.unit_price) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="4" class="text-end"><strong>Order Total:</strong></td>
+                            <td><strong>${{ "%.2f"|format(order.total_amount) }}</strong></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-transparent">
+            <h5 class="mb-0"><i class="fas fa-history me-2"></i>Order Status Timeline</h5>
+        </div>
+        <div class="card-body">
+            <div class="order-status-progress" data-status="{{ order.status }}">
+                <div class="d-flex justify-content-between mb-4">
+                    <div class="order-status-item text-center">
+                        <div class="status-circle mb-2">
+                            <i class="fas fa-check"></i>
+                        </div>
+                        <div>Order Placed</div>
+                        <small class="text-muted">{{ order.created_at.strftime('%Y-%m-%d') }}</small>
+                    </div>
+                    <div class="order-status-item text-center">
+                        <div class="status-circle mb-2">
+                            <i class="fas fa-cog"></i>
+                        </div>
+                        <div>Processing</div>
+                        <small class="text-muted">
+                            {% if order.status in ['processing', 'shipped', 'delivered'] %}
+                                {{ order.updated_at.strftime('%Y-%m-%d') }}
+                            {% else %}
+                                Pending
+                            {% endif %}
+                        </small>
+                    </div>
+                    <div class="order-status-item text-center">
+                        <div class="status-circle mb-2">
+                            <i class="fas fa-shipping-fast"></i>
+                        </div>
+                        <div>Shipped</div>
+                        <small class="text-muted">
+                            {% if order.status in ['shipped', 'delivered'] %}
+                                {{ order.updated_at.strftime('%Y-%m-%d') }}
+                            {% else %}
+                                Pending
+                            {% endif %}
+                        </small>
+                    </div>
+                    <div class="order-status-item text-center">
+                        <div class="status-circle mb-2">
+                            <i class="fas fa-check-circle"></i>
+                        </div>
+                        <div>Delivered</div>
+                        <small class="text-muted">
+                            {% if order.status == 'delivered' %}
+                                {{ order.updated_at.strftime('%Y-%m-%d') }}
+                            {% else %}
+                                Pending
+                            {% endif %}
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="d-flex justify-content-between">
+        {% if current_user.id == order.supplier_id and order.status == 'pending' %}
+        <form action="{{ url_for('process_order', order_id=order.id) }}" method="post" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-success process-order">
+                <i class="fas fa-check me-1"></i> Process Order
+            </button>
+        </form>
+        {% elif current_user.id == order.supplier_id and order.status == 'processing' %}
+        <form action="{{ url_for('complete_order', order_id=order.id) }}" method="post" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-primary complete-order">
+                <i class="fas fa-shipping-fast me-1"></i> Mark as Shipped
+            </button>
+        </form>
+        {% elif current_user.id == order.customer_id and order.status == 'shipped' %}
+        <form action="{{ url_for('receive_order', order_id=order.id) }}" method="post" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-success receive-order">
+                <i class="fas fa-check me-1"></i> Mark as Received
+            </button>
+        </form>
+        {% else %}
+        <div></div>
+        {% endif %}
+        
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+    </div>
+</div>

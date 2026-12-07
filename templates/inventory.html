@@ -1,0 +1,151 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="fw-bold">Inventory Management</h1>
+        <p class="text-muted">Manage your inventory</p>
+    </div>
+    <div>
+        <a href="{{ url_for('place_order') }}" class="btn btn-primary">
+            <i class="fas fa-plus me-1"></i> Order New Stock
+        </a>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-transparent">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-boxes me-2"></i>Current Inventory</h5>
+                    <div class="input-group w-auto">
+                        <span class="input-group-text bg-transparent border-end-0">
+                            <i class="fas fa-search"></i>
+                        </span>
+                        <input type="text" class="form-control border-start-0" id="inventory-filter" placeholder="Search products...">
+                    </div>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                {% if inventory %}
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0" id="inventory-table">
+                        <thead>
+                            <tr>
+                                <th class="sortable" data-sort-field="name">Product Name</th>
+                                <th class="sortable" data-sort-field="sku">SKU</th>
+                                <th class="sortable" data-sort-field="category">Category</th>
+                                <th class="sortable" data-sort-field="quantity">Quantity</th>
+                                <th class="sortable" data-sort-field="min_level">Min Level</th>
+                                <th>Stock Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in inventory %}
+                            <tr>
+                                <td class="product-name">{{ item.product.name }}</td>
+                                <td class="sku">{{ item.product.sku }}</td>
+                                <td>{{ item.product.category }}</td>
+                                <td class="quantity-cell">{{ item.quantity }}</td>
+                                <td class="min-level-cell">{{ item.min_stock_level }}</td>
+                                <td>
+                                    <div class="stock-level-indicator" data-quantity="{{ item.quantity }}" data-min-level="{{ item.min_stock_level }}">
+                                        <div class="level"></div>
+                                    </div>
+                                    <small class="d-block mt-1">
+                                        {% if item.quantity <= 0 %}
+                                            <span class="text-danger">Out of Stock</span>
+                                        {% elif item.quantity < item.min_stock_level %}
+                                            <span class="text-warning">Low Stock</span>
+                                        {% else %}
+                                            <span class="text-success">In Stock</span>
+                                        {% endif %}
+                                    </small>
+                                </td>
+                                <td>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#updateInventoryModal" 
+                                            data-product-id="{{ item.product_id }}" 
+                                            data-product-name="{{ item.product.name }}" 
+                                            data-quantity="{{ item.quantity }}"
+                                            data-min-level="{{ item.min_stock_level }}">
+                                        <i class="fas fa-edit"></i> Update
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-5">
+                    <i class="fas fa-box-open fa-3x text-muted mb-3"></i>
+                    <p>Your inventory is empty.</p>
+                    <a href="{{ url_for('place_order') }}" class="btn btn-primary btn-sm">Order Products</a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Update Inventory Modal -->
+<div class="modal fade" id="updateInventoryModal" tabindex="-1" aria-labelledby="updateInventoryModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="updateInventoryModalLabel">Update Inventory</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" action="{{ url_for('update_inventory') }}" id="inventory-form">
+                <div class="modal-body">
+                    <input type="hidden" id="product_id" name="product_id">
+                    <div class="mb-3">
+                        <label for="product_name" class="form-label">Product</label>
+                        <input type="text" class="form-control" id="product_name" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label for="quantity" class="form-label">Quantity</label>
+                        <input type="number" class="form-control" id="quantity" name="quantity" min="0" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="min_stock_level" class="form-label">Minimum Stock Level</label>
+                        <input type="number" class="form-control" id="min_stock_level" name="min_stock_level" min="1" required>
+                        <div class="form-text">You'll receive alerts when stock falls below this level.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/inventory.js') }}"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Populate update inventory modal with product data
+        const updateInventoryModal = document.getElementById('updateInventoryModal');
+        updateInventoryModal.addEventListener('show.bs.modal', function (event) {
+            const button = event.relatedTarget;
+            const productId = button.getAttribute('data-product-id');
+            const productName = button.getAttribute('data-product-name');
+            const quantity = button.getAttribute('data-quantity');
+            const minLevel = button.getAttribute('data-min-level');
+            
+            // Update modal form fields
+            const modal = this;
+            modal.querySelector('#product_id').value = productId;
+            modal.querySelector('#product_name').value = productName;
+            modal.querySelector('#quantity').value = quantity;
+            modal.querySelector('#min_stock_level').value = minLevel;
+        });
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,384 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="fw-bold">Products</h1>
+        <p class="text-muted">Manage available products</p>
+    </div>
+    {% if current_user.role == 'manufacturer' %}
+    <a href="{{ url_for('add_product') }}" class="btn btn-primary">
+        <i class="fas fa-plus me-1"></i> Add New Product
+    </a>
+    {% endif %}
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-transparent">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-box me-2"></i>Product Catalog</h5>
+                    <div class="input-group w-auto">
+                        <span class="input-group-text bg-transparent border-end-0">
+                            <i class="fas fa-search"></i>
+                        </span>
+                        <input type="text" class="form-control border-start-0" id="product-filter" placeholder="Search products...">
+                    </div>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                {% if products %}
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0" id="products-table">
+                        <thead>
+                            <tr>
+                                <th>Image</th>
+                                <th>Product Name</th>
+                                <th>Category</th>
+                                <th>Gender</th>
+                                <th>Size</th>
+                                <th>Color</th>
+                                <th>Price</th>
+                                {% if current_user.role != 'customer' %}
+                                <th>Actions</th>
+                                {% endif %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for product in products %}
+                            <tr>
+                                <td>
+                                    {% if product.image_path %}
+                                        <img src="{{ url_for('static', filename=product.image_path) }}" alt="{{ product.name }}" class="img-thumbnail" style="width: 50px; height: 50px; object-fit: cover;">
+                                    {% else %}
+                                        <div class="bg-light text-center" style="width: 50px; height: 50px; line-height: 50px; border-radius: 4px;">
+                                            <i class="fas fa-image text-muted"></i>
+                                        </div>
+                                    {% endif %}
+                                </td>
+                                <td>{{ product.name }}</td>
+                                <td>
+                                    {% if product.category == 'tshirt' %}
+                                        <span class="badge bg-primary">{{ product.category|format_category }}</span>
+                                    {% elif product.category == 'shoes' %}
+                                        <span class="badge bg-success">{{ product.category|format_category }}</span>
+                                    {% elif product.category == 'accessories' %}
+                                        <span class="badge bg-info">{{ product.category|format_category }}</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">{{ product.category|format_category }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if product.gender == 'mens' %}
+                                        <i class="fas fa-male"></i> {{ product.gender|format_gender }}
+                                    {% elif product.gender == 'womens' %}
+                                        <i class="fas fa-female"></i> {{ product.gender|format_gender }}
+                                    {% else %}
+                                        <i class="fas fa-user"></i> {{ product.gender|format_gender }}
+                                    {% endif %}
+                                </td>
+                                <td>{{ product.size or '-' }}</td>
+                                <td>
+                                    {% if product.color %}
+                                        <span class="color-swatch" style="background-color: {{ product.color if product.color.startswith('#') else product.color }}; display: inline-block; width: 15px; height: 15px; border-radius: 50%; margin-right: 5px;"></span>
+                                        {{ product.color }}
+                                    {% else %}
+                                        -
+                                    {% endif %}
+                                </td>
+                                <td>${{ product.price|round(2) }}</td>
+                                {% if current_user.role != 'customer' %}
+                                <td>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#productDetailModal" 
+                                            data-product-id="{{ product.id }}" 
+                                            data-product-name="{{ product.name }}" 
+                                            data-product-sku="{{ product.sku }}"
+                                            data-product-category="{{ product.category }}"
+                                            data-product-description="{{ product.description }}"
+                                            data-product-size="{{ product.size }}"
+                                            data-product-color="{{ product.color }}"
+                                            data-product-pattern="{{ product.pattern }}"
+                                            data-product-gender="{{ product.gender }}"
+                                            data-product-price="{{ product.price }}"
+                                data-product-image="{{ url_for('static', filename=product.image_path) if product.image_path else '' }}">
+                                        <i class="fas fa-eye"></i> View
+                                    </button>
+                                    
+                                    {% if current_user.role == 'manufacturer' %}
+                                    <a href="{{ url_for('edit_product', product_id=product.id) }}" class="btn btn-sm btn-outline-warning">
+                                        <i class="fas fa-edit"></i> Edit
+                                    </a>
+                                    {% endif %}
+                                    
+                                    {% if current_user.role != 'customer' %}
+                                    <button type="button" class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#updateInventoryModal" 
+                                            data-product-id="{{ product.id }}" 
+                                            data-product-name="{{ product.name }}">
+                                        <i class="fas fa-plus"></i> Add to Inventory
+                                    </button>
+                                    {% endif %}
+                                </td>
+                                {% endif %}
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-5">
+                    <i class="fas fa-box-open fa-3x text-muted mb-3"></i>
+                    <p>No products available.</p>
+                    {% if current_user.role == 'manufacturer' %}
+                    <a href="{{ url_for('add_product') }}" class="btn btn-primary btn-sm">Add First Product</a>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Product Detail Modal -->
+<div class="modal fade" id="productDetailModal" tabindex="-1" aria-labelledby="productDetailModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="productDetailModalLabel">Product Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="text-center mb-3">
+                    <img id="detail-product-image" src="" alt="Product Image" class="img-fluid rounded mb-3" style="max-height: 200px; display: none;">
+                    <div id="detail-product-no-image" class="bg-light text-center p-4 rounded mb-3" style="display: none;">
+                        <i class="fas fa-image fa-3x text-muted"></i>
+                        <p class="mt-2 mb-0">No image available</p>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Product Name</label>
+                            <p id="detail-product-name"></p>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">SKU</label>
+                            <p id="detail-product-sku"></p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Category</label>
+                            <p id="detail-product-category"></p>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Gender</label>
+                            <p id="detail-product-gender"></p>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Size</label>
+                            <p id="detail-product-size"></p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Color</label>
+                            <p>
+                                <span id="detail-product-color-swatch" style="display: inline-block; width: 20px; height: 20px; border-radius: 50%; margin-right: 5px;"></span>
+                                <span id="detail-product-color"></span>
+                            </p>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Pattern</label>
+                            <p id="detail-product-pattern"></p>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Price</label>
+                            <p id="detail-product-price"></p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Description</label>
+                    <p id="detail-product-description"></p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Update Inventory Modal -->
+<div class="modal fade" id="updateInventoryModal" tabindex="-1" aria-labelledby="updateInventoryModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="updateInventoryModalLabel">Add to Inventory</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" action="{{ url_for('update_inventory') }}" id="inventory-form">
+                {{ form.hidden_tag() }}
+                <div class="modal-body">
+                    <input type="hidden" id="product_id" name="product_id">
+                    <div class="mb-3">
+                        <label for="product_name" class="form-label">Product</label>
+                        <input type="text" class="form-control" id="product_name" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label for="quantity" class="form-label">Quantity</label>
+                        <input type="number" class="form-control" id="quantity" name="quantity" min="1" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="min_stock_level" class="form-label">Minimum Stock Level</label>
+                        <input type="number" class="form-control" id="min_stock_level" name="min_stock_level" min="1" required value="10">
+                        <div class="form-text">You'll receive alerts when stock falls below this level.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add to Inventory</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Filter products table
+        const productFilter = document.getElementById('product-filter');
+        if (productFilter) {
+            productFilter.addEventListener('input', function() {
+                const filterText = this.value.toLowerCase();
+                const rows = document.querySelectorAll('#products-table tbody tr');
+                
+                rows.forEach(row => {
+                    const productName = row.cells[1].textContent.toLowerCase();
+                    const category = row.cells[2].textContent.toLowerCase();
+                    const gender = row.cells[3].textContent.toLowerCase();
+                    
+                    if (productName.includes(filterText) || category.includes(filterText) || gender.includes(filterText)) {
+                        row.style.display = '';
+                    } else {
+                        row.style.display = 'none';
+                    }
+                });
+            });
+        }
+        
+        // Populate product detail modal
+        const productDetailModal = document.getElementById('productDetailModal');
+        if (productDetailModal) {
+            productDetailModal.addEventListener('show.bs.modal', function (event) {
+                const button = event.relatedTarget;
+                const productName = button.getAttribute('data-product-name');
+                const productSku = button.getAttribute('data-product-sku');
+                const productCategory = button.getAttribute('data-product-category');
+                const productDescription = button.getAttribute('data-product-description');
+                const productSize = button.getAttribute('data-product-size');
+                const productColor = button.getAttribute('data-product-color');
+                const productPattern = button.getAttribute('data-product-pattern');
+                const productGender = button.getAttribute('data-product-gender');
+                const productPrice = button.getAttribute('data-product-price');
+                const productImage = button.getAttribute('data-product-image');
+                
+                // Update modal content
+                document.getElementById('detail-product-name').textContent = productName;
+                document.getElementById('detail-product-sku').textContent = productSku;
+                
+                // Format category display
+                let categoryDisplay = productCategory;
+                if (productCategory === 'tshirt') {
+                    categoryDisplay = 'T-Shirt';
+                } else if (productCategory === 'shoes') {
+                    categoryDisplay = 'Shoes';
+                } else if (productCategory === 'accessories') {
+                    categoryDisplay = 'Accessories';
+                } else if (productCategory === 'dress') {
+                    categoryDisplay = 'Dress';
+                }
+                document.getElementById('detail-product-category').textContent = categoryDisplay;
+                
+                // Format gender display
+                let genderDisplay = productGender;
+                if (productGender === 'mens') {
+                    genderDisplay = "Men's";
+                } else if (productGender === 'womens') {
+                    genderDisplay = "Women's";
+                } else if (productGender === 'unisex') {
+                    genderDisplay = "Unisex";
+                }
+                document.getElementById('detail-product-gender').textContent = genderDisplay;
+                
+                document.getElementById('detail-product-size').textContent = productSize || 'N/A';
+                document.getElementById('detail-product-pattern').textContent = productPattern || 'N/A';
+                document.getElementById('detail-product-color').textContent = productColor || 'N/A';
+                
+                // Set color swatch
+                if (productColor) {
+                    const colorSwatch = document.getElementById('detail-product-color-swatch');
+                    colorSwatch.style.backgroundColor = productColor.startsWith('#') ? productColor : productColor;
+                    colorSwatch.style.display = 'inline-block';
+                } else {
+                    document.getElementById('detail-product-color-swatch').style.display = 'none';
+                }
+                
+                // Format price display
+                document.getElementById('detail-product-price').textContent = productPrice ? '$' + parseFloat(productPrice).toFixed(2) : 'N/A';
+                
+                document.getElementById('detail-product-description').textContent = productDescription || 'No description available';
+                
+                // Display product image if available
+                const productImageElem = document.getElementById('detail-product-image');
+                const noImageElem = document.getElementById('detail-product-no-image');
+                
+                if (productImage) {
+                    productImageElem.src = productImage;
+                    productImageElem.style.display = 'block';
+                    noImageElem.style.display = 'none';
+                } else {
+                    productImageElem.style.display = 'none';
+                    noImageElem.style.display = 'block';
+                }
+            });
+        }
+        
+        // Populate update inventory modal
+        const updateInventoryModal = document.getElementById('updateInventoryModal');
+        if (updateInventoryModal) {
+            updateInventoryModal.addEventListener('show.bs.modal', function (event) {
+                const button = event.relatedTarget;
+                const productId = button.getAttribute('data-product-id');
+                const productName = button.getAttribute('data-product-name');
+                
+                // Update modal form fields
+                this.querySelector('#product_id').value = productId;
+                this.querySelector('#product_name').value = productName;
+            });
+        }
+    });
+</script>
+{% endblock %}

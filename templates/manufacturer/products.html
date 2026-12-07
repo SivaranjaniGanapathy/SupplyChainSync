@@ -1,0 +1,459 @@
+{% extends "layout.html" %}
+
+{% block title %}Manufacturer Products{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="fw-bold">Product Catalog</h1>
+            <p class="text-muted">Manage your fashion product catalog</p>
+        </div>
+        <div>
+            <a href="{{ url_for('add_product') }}" class="btn btn-primary">
+                <i class="fas fa-plus-circle me-1"></i> Add New Product
+            </a>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-transparent py-3">
+            <div class="d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-tshirt me-2"></i>All Products</h5>
+                <div class="input-group w-auto" style="max-width: 300px;">
+                    <span class="input-group-text" id="basic-addon1"><i class="fas fa-search"></i></span>
+                    <input type="text" class="form-control" id="product-filter" placeholder="Search products...">
+                </div>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="products-table">
+                    <thead>
+                        <tr>
+                            <th>Image</th>
+                            <th>Name</th>
+                            <th>Category</th>
+                            <th>Gender</th>
+                            <th>SKU</th>
+                            <th>Price</th>
+                            <th>Size</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for product in products %}
+                        <tr>
+                            <td class="text-center" style="width: 80px;">
+                                {% if product.image_path %}
+                                <img src="{{ url_for('static', filename=product.image_path) }}" alt="{{ product.name }}" class="img-thumbnail" style="width: 60px; height: 60px; object-fit: cover;">
+                                {% else %}
+                                <div class="bg-light d-flex align-items-center justify-content-center" style="width: 60px; height: 60px;">
+                                    <i class="fas fa-image text-muted"></i>
+                                </div>
+                                {% endif %}
+                            </td>
+                            <td>{{ product.name }}</td>
+                            <td>{{ product.category|format_category }}</td>
+                            <td>{{ product.gender|format_gender }}</td>
+                            <td>{{ product.sku }}</td>
+                            <td>${{ "%.2f"|format(product.price) }}</td>
+                            <td>{{ product.size|default('N/A') }}</td>
+                            <td>
+                                <div class="btn-group" role="group">
+                                    <button type="button" class="btn btn-sm btn-outline-primary" 
+                                        data-bs-toggle="modal" 
+                                        data-bs-target="#productDetailModal"
+                                        data-product-name="{{ product.name }}"
+                                        data-product-sku="{{ product.sku }}"
+                                        data-product-category="{{ product.category }}"
+                                        data-product-description="{{ product.description }}"
+                                        data-product-size="{{ product.size }}"
+                                        data-product-color="{{ product.color }}"
+                                        data-product-pattern="{{ product.pattern }}"
+                                        data-product-gender="{{ product.gender }}"
+                                        data-product-price="{{ product.price }}"
+                                        data-product-image="{% if product.image_path %}{{ url_for('static', filename=product.image_path) }}{% endif %}">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <a href="{{ url_for('edit_product', product_id=product.id) }}" class="btn btn-sm btn-outline-secondary">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+                                    <button type="button" class="btn btn-sm btn-outline-success"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#updateInventoryModal"
+                                        data-product-id="{{ product.id }}"
+                                        data-product-name="{{ product.name }}">
+                                        <i class="fas fa-plus"></i> Stock
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="8" class="text-center py-5">
+                                <div class="py-4">
+                                    <i class="fas fa-box-open fa-3x text-muted mb-3"></i>
+                                    <p>No products have been created yet</p>
+                                    <a href="{{ url_for('add_product') }}" class="btn btn-primary mt-2">
+                                        <i class="fas fa-plus-circle me-1"></i> Add First Product
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Category Stats Section -->
+    <div class="row">
+        <div class="col-md-6 mb-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-transparent">
+                    <h5 class="mb-0"><i class="fas fa-chart-pie me-2"></i>Products by Category</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="category-chart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 mb-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-transparent">
+                    <h5 class="mb-0"><i class="fas fa-chart-pie me-2"></i>Products by Gender</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="gender-chart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Product Detail Modal -->
+<div class="modal fade" id="productDetailModal" tabindex="-1" aria-labelledby="productDetailModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="productDetailModalLabel">Product Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-5 text-center mb-3">
+                        <img id="detail-product-image" src="" alt="Product Image" class="img-fluid product-detail-image" style="max-height: 300px; display: none;">
+                        <div id="detail-product-no-image" class="bg-light d-flex align-items-center justify-content-center" style="height: 300px; display: none;">
+                            <i class="fas fa-image fa-4x text-muted"></i>
+                        </div>
+                    </div>
+                    <div class="col-md-7">
+                        <h4 id="detail-product-name" class="mb-3"></h4>
+                        <div class="mb-3">
+                            <span class="badge bg-primary" id="detail-product-category"></span>
+                            <span class="badge bg-secondary" id="detail-product-gender"></span>
+                            <span class="badge bg-info text-dark" id="detail-product-size"></span>
+                        </div>
+                        <p class="mb-1"><strong>SKU:</strong> <span id="detail-product-sku"></span></p>
+                        <p class="mb-1"><strong>Price:</strong> <span id="detail-product-price"></span></p>
+                        <div class="mb-3">
+                            <p class="mb-1"><strong>Color:</strong> 
+                                <span id="detail-product-color"></span>
+                                <span id="detail-product-color-swatch" class="color-swatch d-none" style="width: 15px; height: 15px; display: inline-block; border-radius: 50%; margin-left: 5px;"></span>
+                            </p>
+                            <p class="mb-1"><strong>Pattern:</strong> <span id="detail-product-pattern"></span></p>
+                        </div>
+                        <div class="mb-3">
+                            <h6>Description</h6>
+                            <p id="detail-product-description" class="text-muted"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <a href="#" id="edit-product-link" class="btn btn-primary">Edit Product</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Inventory Update Modal -->
+<div class="modal fade" id="updateInventoryModal" tabindex="-1" aria-labelledby="updateInventoryModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="updateInventoryModalLabel">Update Production</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" action="{{ url_for('update_inventory') }}" id="inventory-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-body">
+                    <input type="hidden" id="product_id" name="product_id">
+                    <div class="mb-3">
+                        <label for="product_name" class="form-label">Product</label>
+                        <input type="text" class="form-control" id="product_name" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label for="quantity" class="form-label">Quantity in Stock</label>
+                        <input type="number" class="form-control" id="quantity" name="quantity" min="0" required>
+                        <div class="form-text">Enter the total quantity available after production.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="min_stock_level" class="form-label">Minimum Stock Level</label>
+                        <input type="number" class="form-control" id="min_stock_level" name="min_stock_level" min="1" required value="10">
+                        <div class="form-text">You'll receive alerts when stock falls below this level.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Update Inventory</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Filter products table
+        const productFilter = document.getElementById('product-filter');
+        if (productFilter) {
+            productFilter.addEventListener('input', function() {
+                const filterText = this.value.toLowerCase();
+                const rows = document.querySelectorAll('#products-table tbody tr');
+                
+                rows.forEach(row => {
+                    const productName = row.cells[1]?.textContent.toLowerCase() || '';
+                    const category = row.cells[2]?.textContent.toLowerCase() || '';
+                    const gender = row.cells[3]?.textContent.toLowerCase() || '';
+                    const sku = row.cells[4]?.textContent.toLowerCase() || '';
+                    
+                    if (productName.includes(filterText) || 
+                        category.includes(filterText) || 
+                        gender.includes(filterText) ||
+                        sku.includes(filterText)) {
+                        row.style.display = '';
+                    } else {
+                        row.style.display = 'none';
+                    }
+                });
+            });
+        }
+        
+        // Populate product detail modal
+        const productDetailModal = document.getElementById('productDetailModal');
+        if (productDetailModal) {
+            productDetailModal.addEventListener('show.bs.modal', function (event) {
+                const button = event.relatedTarget;
+                const productName = button.getAttribute('data-product-name');
+                const productSku = button.getAttribute('data-product-sku');
+                const productCategory = button.getAttribute('data-product-category');
+                const productDescription = button.getAttribute('data-product-description');
+                const productSize = button.getAttribute('data-product-size');
+                const productColor = button.getAttribute('data-product-color');
+                const productPattern = button.getAttribute('data-product-pattern');
+                const productGender = button.getAttribute('data-product-gender');
+                const productPrice = button.getAttribute('data-product-price');
+                const productImage = button.getAttribute('data-product-image');
+                const productId = button.getAttribute('data-product-id');
+                
+                // Update modal content
+                document.getElementById('detail-product-name').textContent = productName;
+                document.getElementById('detail-product-sku').textContent = productSku;
+                
+                // Format category display
+                let categoryDisplay = productCategory;
+                if (productCategory === 'tshirt') {
+                    categoryDisplay = 'T-Shirt';
+                } else if (productCategory === 'shoes') {
+                    categoryDisplay = 'Shoes';
+                } else if (productCategory === 'accessories') {
+                    categoryDisplay = 'Accessories';
+                } else if (productCategory === 'dress') {
+                    categoryDisplay = 'Dress';
+                }
+                document.getElementById('detail-product-category').textContent = categoryDisplay;
+                
+                // Format gender display
+                let genderDisplay = productGender;
+                if (productGender === 'mens') {
+                    genderDisplay = "Men's";
+                } else if (productGender === 'womens') {
+                    genderDisplay = "Women's";
+                } else if (productGender === 'unisex') {
+                    genderDisplay = "Unisex";
+                }
+                document.getElementById('detail-product-gender').textContent = genderDisplay;
+                
+                document.getElementById('detail-product-size').textContent = productSize || 'N/A';
+                document.getElementById('detail-product-pattern').textContent = productPattern || 'N/A';
+                document.getElementById('detail-product-color').textContent = productColor || 'N/A';
+                
+                // Set color swatch
+                if (productColor) {
+                    const colorSwatch = document.getElementById('detail-product-color-swatch');
+                    colorSwatch.style.backgroundColor = productColor;
+                    colorSwatch.classList.remove('d-none');
+                } else {
+                    document.getElementById('detail-product-color-swatch').classList.add('d-none');
+                }
+                
+                // Format price display
+                document.getElementById('detail-product-price').textContent = productPrice ? '$' + parseFloat(productPrice).toFixed(2) : 'N/A';
+                
+                document.getElementById('detail-product-description').textContent = productDescription || 'No description available';
+                
+                // Display product image if available
+                const productImageElem = document.getElementById('detail-product-image');
+                const noImageElem = document.getElementById('detail-product-no-image');
+                
+                if (productImage) {
+                    productImageElem.src = productImage;
+                    productImageElem.style.display = 'block';
+                    noImageElem.style.display = 'none';
+                } else {
+                    productImageElem.style.display = 'none';
+                    noImageElem.style.display = 'flex';
+                }
+
+                // Set edit link
+                if (productId) {
+                    document.getElementById('edit-product-link').href = `/products/edit/${productId}`;
+                }
+            });
+        }
+        
+        // Populate update inventory modal
+        const updateInventoryModal = document.getElementById('updateInventoryModal');
+        if (updateInventoryModal) {
+            updateInventoryModal.addEventListener('show.bs.modal', function (event) {
+                const button = event.relatedTarget;
+                const productId = button.getAttribute('data-product-id');
+                const productName = button.getAttribute('data-product-name');
+                
+                // Update modal form fields
+                this.querySelector('#product_id').value = productId;
+                this.querySelector('#product_name').value = productName;
+            });
+        }
+
+        // Create category chart
+        try {
+            // Extract data from products directly in JavaScript
+            const categoryData = {};
+            const genderData = {};
+            
+            // Get all products from the table
+            const productRows = document.querySelectorAll('#products-table tbody tr:not([style*="display: none"])');
+            
+            productRows.forEach(row => {
+                if (row.cells.length > 2) { // Make sure it's a valid product row
+                    const category = row.cells[2].textContent.trim().toLowerCase();
+                    const gender = row.cells[3].textContent.trim().toLowerCase();
+                    
+                    // Process categories
+                    const categoryKey = category === 't-shirt' ? 'tshirt' : 
+                                       category === 'shoes' ? 'shoes' : 
+                                       category === 'accessories' ? 'accessories' : 
+                                       category === 'dress' ? 'dress' : category;
+                    
+                    if (!categoryData[categoryKey]) {
+                        categoryData[categoryKey] = 0;
+                    }
+                    categoryData[categoryKey]++;
+                    
+                    // Process genders
+                    const genderKey = gender === "men's" ? 'mens' : 
+                                     gender === "women's" ? 'womens' : 
+                                     gender === 'unisex' ? 'unisex' : gender;
+                    
+                    if (!genderData[genderKey]) {
+                        genderData[genderKey] = 0;
+                    }
+                    genderData[genderKey]++;
+                }
+            });
+
+            // Format category names
+            const categoryLabels = {
+                'tshirt': 'T-Shirts',
+                'shoes': 'Shoes',
+                'accessories': 'Accessories',
+                'dress': 'Dresses'
+            };
+
+            // Format gender names
+            const genderLabels = {
+                'mens': "Men's",
+                'womens': "Women's",
+                'unisex': 'Unisex'
+            };
+
+            // Create chart for categories
+            const categoryCtx = document.getElementById('category-chart');
+            if (categoryCtx) {
+                new Chart(categoryCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: Object.keys(categoryData).map(key => categoryLabels[key] || key),
+                        datasets: [{
+                            data: Object.values(categoryData),
+                            backgroundColor: [
+                                '#4e73df', 
+                                '#1cc88a', 
+                                '#36b9cc',
+                                '#f6c23e'
+                            ],
+                            hoverOffset: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: {
+                                position: 'right',
+                            }
+                        }
+                    }
+                });
+            }
+
+            // Create chart for genders
+            const genderCtx = document.getElementById('gender-chart');
+            if (genderCtx) {
+                new Chart(genderCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: Object.keys(genderData).map(key => genderLabels[key] || key),
+                        datasets: [{
+                            data: Object.values(genderData),
+                            backgroundColor: [
+                                '#1cc88a', 
+                                '#4e73df', 
+                                '#f6c23e'
+                            ],
+                            hoverOffset: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: {
+                                position: 'right',
+                            }
+                        }
+                    }
+                });
+            }
+        } catch (e) {
+            console.error("Error creating charts:", e);
+        }
+    });
+</script>
+{% endblock %}

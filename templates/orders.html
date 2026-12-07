@@ -1,0 +1,186 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="fw-bold">Orders Management</h1>
+        <p class="text-muted">View and manage your orders</p>
+    </div>
+    {% if current_user.role == 'customer' %}
+    <a href="{{ url_for('place_order') }}" class="btn btn-primary">
+        <i class="fas fa-plus me-1"></i> Place New Order
+    </a>
+    {% endif %}
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-transparent">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        {% if current_user.role == 'customer' %}
+                            <i class="fas fa-shopping-cart me-2"></i>Your Orders
+                        {% else %}
+                            <i class="fas fa-clipboard-list me-2"></i>Received Orders
+                        {% endif %}
+                    </h5>
+                    <div class="input-group w-auto">
+                        <span class="input-group-text bg-transparent border-end-0">
+                            <i class="fas fa-search"></i>
+                        </span>
+                        <input type="text" class="form-control border-start-0" id="order-filter" placeholder="Search orders...">
+                    </div>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                {% if orders %}
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0" id="orders-table">
+                        <thead>
+                            <tr>
+                                <th>Order #</th>
+                                {% if current_user.role != 'customer' %}
+                                <th>Customer</th>
+                                {% endif %}
+                                <th>Date</th>
+                                <th>Status</th>
+                                <th>Total</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for order in orders %}
+                            <tr>
+                                <td class="order-number">{{ order.order_number }}</td>
+                                {% if current_user.role != 'customer' %}
+                                <td class="customer-name">{{ order.customer.username }}</td>
+                                {% endif %}
+                                <td>{{ order.created_at.strftime('%Y-%m-%d') }}</td>
+                                <td class="order-status">
+                                    <span class="badge bg-{{ 
+                                        'warning' if order.status == 'pending' else
+                                        'info' if order.status == 'processing' else
+                                        'primary' if order.status == 'shipped' else
+                                        'success' if order.status == 'delivered' else
+                                        'danger'
+                                    }}">
+                                        {{ order.status | capitalize }}
+                                    </span>
+                                </td>
+                                <td>${{ "%.2f"|format(order.total_amount) }}</td>
+                                <td>
+                                    <button type="button" class="btn btn-sm btn-outline-primary view-order-details" data-bs-toggle="modal" data-bs-target="#orderDetailModal" data-order-id="{{ order.id }}">
+                                        <i class="fas fa-eye"></i> Details
+                                    </button>
+                                    
+                                    {% if current_user.role != 'customer' and order.status == 'pending' %}
+                                    <form action="{{ url_for('process_order', order_id=order.id) }}" method="post" class="d-inline">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-success process-order">
+                                            <i class="fas fa-check"></i> Process
+                                        </button>
+                                    </form>
+                                    {% elif current_user.role != 'customer' and order.status == 'processing' %}
+                                    <form action="{{ url_for('complete_order', order_id=order.id) }}" method="post" class="d-inline">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-primary complete-order">
+                                            <i class="fas fa-shipping-fast"></i> Ship
+                                        </button>
+                                    </form>
+                                    {% elif current_user.role == 'customer' and order.status == 'shipped' %}
+                                    <form action="{{ url_for('receive_order', order_id=order.id) }}" method="post" class="d-inline">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-success receive-order">
+                                            <i class="fas fa-check"></i> Received
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-5">
+                    <i class="fas fa-clipboard-list fa-3x text-muted mb-3"></i>
+                    <p>No orders found.</p>
+                    {% if current_user.role == 'customer' %}
+                    <a href="{{ url_for('place_order') }}" class="btn btn-primary btn-sm">Place Your First Order</a>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if current_user.role != 'customer' %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-transparent">
+                <h5 class="mb-0"><i class="fas fa-chart-pie me-2"></i>Order Statistics</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="card bg-transparent border">
+                            <div class="card-body text-center">
+                                <h2 class="fw-bold">{{ orders|selectattr('status', 'equalto', 'pending')|list|length }}</h2>
+                                <p class="text-muted mb-0">Pending Orders</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card bg-transparent border">
+                            <div class="card-body text-center">
+                                <h2 class="fw-bold">{{ orders|selectattr('status', 'equalto', 'processing')|list|length }}</h2>
+                                <p class="text-muted mb-0">Processing Orders</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card bg-transparent border">
+                            <div class="card-body text-center">
+                                <h2 class="fw-bold">{{ orders|selectattr('status', 'equalto', 'shipped')|list|length }}</h2>
+                                <p class="text-muted mb-0">Shipped Orders</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Order Detail Modal -->
+<div class="modal fade" id="orderDetailModal" tabindex="-1" aria-labelledby="orderDetailModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="orderDetailModalLabel">Order Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Order details will be loaded here -->
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2">Loading order details...</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/orders.js') }}"></script>
+{% endblock %}

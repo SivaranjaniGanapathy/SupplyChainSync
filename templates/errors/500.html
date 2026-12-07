@@ -1,0 +1,13 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="text-center">
+        <h1 class="display-4">500 - Server Error</h1>
+        <p class="lead">Oops! Something went wrong on our end.</p>
+        <hr class="my-4">
+        <p>We're working to fix the issue. Please try again later.</p>
+        <a href="{{ url_for('index') }}" class="btn btn-primary">Go to Homepage</a>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,229 @@
+/* Custom CSS styles for inventory management system */
+
+/* Role-specific colors */
+:root {
+  --customer-color: var(--bs-primary);
+  --retailer-color: var(--bs-success);
+  --wholesaler-color: var(--bs-info);
+  --manufacturer-color: var(--bs-warning);
+}
+
+/* Role badges */
+.role-badge {
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: bold;
+}
+
+.role-customer {
+  background-color: var(--customer-color);
+  color: white;
+}
+
+.role-retailer {
+  background-color: var(--retailer-color);
+  color: white;
+}
+
+.role-wholesaler {
+  background-color: var(--wholesaler-color);
+  color: white;
+}
+
+.role-manufacturer {
+  background-color: var(--manufacturer-color);
+  color: var(--bs-dark);
+}
+
+/* Dashboard cards */
+.dashboard-card {
+  border-radius: 10px;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  transition: transform 0.3s ease;
+}
+
+.dashboard-card:hover {
+  transform: translateY(-5px);
+}
+
+/* Status indicators */
+.status-indicator {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 5px;
+}
+
+.status-pending {
+  background-color: var(--bs-warning);
+}
+
+.status-processing {
+  background-color: var(--bs-info);
+}
+
+.status-shipped {
+  background-color: var(--bs-primary);
+}
+
+.status-delivered {
+  background-color: var(--bs-success);
+}
+
+.status-cancelled {
+  background-color: var(--bs-danger);
+}
+
+/* Notification bell */
+.notification-bell {
+  position: relative;
+}
+
+.notification-count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  background-color: var(--bs-danger);
+  color: white;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  font-size: 0.7rem;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* Inventory status */
+.low-stock {
+  background-color: rgba(var(--bs-danger-rgb), 0.1) !important;
+}
+
+.out-of-stock {
+  background-color: rgba(var(--bs-danger-rgb), 0.2) !important;
+}
+
+/* Order flow diagram */
+.order-flow {
+  position: relative;
+  padding-left: 30px;
+}
+
+.order-flow::before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background-color: var(--bs-primary);
+}
+
+.order-flow-step {
+  position: relative;
+  margin-bottom: 1rem;
+}
+
+.order-flow-step::before {
+  content: '';
+  position: absolute;
+  left: -30px;
+  top: 5px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background-color: var(--bs-primary);
+}
+
+.order-flow-step.active::before {
+  background-color: var(--bs-success);
+}
+
+.order-flow-step.pending::before {
+  background-color: var(--bs-secondary);
+}
+
+/* Supply chain visualization */
+.supply-chain {
+  display: flex;
+  justify-content: space-between;
+  margin: 2rem 0;
+  position: relative;
+}
+
+.supply-chain::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  background-color: var(--bs-secondary);
+  z-index: -1;
+}
+
+.supply-chain-step {
+  background-color: var(--bs-dark);
+  border-radius: 50%;
+  width: 60px;
+  height: 60px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1;
+}
+
+.supply-chain-step.active {
+  background-color: var(--bs-primary);
+}
+
+/* Custom forms */
+.custom-form {
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+/* Stock level indicators */
+.stock-level-indicator {
+  height: 5px;
+  border-radius: 2.5px;
+  width: 100%;
+  margin-top: 5px;
+  background-color: var(--bs-light);
+  overflow: hidden;
+}
+
+.stock-level-indicator .level {
+  height: 100%;
+  transition: width 0.3s ease;
+}
+
+.stock-level-indicator .level-good {
+  background-color: var(--bs-success);
+}
+
+.stock-level-indicator .level-warning {
+  background-color: var(--bs-warning);
+}
+
+.stock-level-indicator .level-danger {
+  background-color: var(--bs-danger);
+}
+
+/* Animation for notifications */
+@keyframes highlight {
+  0% { background-color: rgba(var(--bs-primary-rgb), 0.3); }
+  100% { background-color: transparent; }
+}
+
+.highlight-notification {
+  animation: highlight 2s ease;
+}
+
+/* Charts container */
+.chart-container {
+  height: 300px;
+  margin-bottom: 1.5rem;
+}

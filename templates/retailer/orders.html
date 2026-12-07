@@ -1,0 +1,167 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="fw-bold">Retailer Orders Management</h1>
+        <p class="text-muted">Process and manage customer orders</p>
+    </div>
+    <div>
+        <a href="{{ url_for('place_order') }}" class="btn btn-primary">
+            <i class="fas fa-cart-plus me-1"></i> Order from Wholesaler
+        </a>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-transparent">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-clipboard-list me-2"></i>Customer Orders</h5>
+                    <div class="input-group w-auto">
+                        <span class="input-group-text bg-transparent border-end-0">
+                            <i class="fas fa-search"></i>
+                        </span>
+                        <input type="text" class="form-control border-start-0" id="order-filter" placeholder="Search orders...">
+                    </div>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                {% if orders %}
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0" id="orders-table">
+                        <thead>
+                            <tr>
+                                <th>Order #</th>
+                                <th>Customer</th>
+                                <th>Date</th>
+                                <th>Status</th>
+                                <th>Total</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for order in orders %}
+                            <tr>
+                                <td class="order-number">{{ order.order_number }}</td>
+                                <td class="customer-name">{{ order.customer.username }}</td>
+                                <td>{{ order.created_at.strftime('%Y-%m-%d') }}</td>
+                                <td class="order-status">
+                                    <span class="badge bg-{{ 
+                                        'warning' if order.status == 'pending' else
+                                        'info' if order.status == 'processing' else
+                                        'primary' if order.status == 'shipped' else
+                                        'success' if order.status == 'delivered' else
+                                        'danger'
+                                    }}">
+                                        {{ order.status | capitalize }}
+                                    </span>
+                                </td>
+                                <td>${{ "%.2f"|format(order.total_amount) }}</td>
+                                <td>
+                                    <button type="button" class="btn btn-sm btn-outline-primary view-order-details" data-bs-toggle="modal" data-bs-target="#orderDetailModal" data-order-id="{{ order.id }}">
+                                        <i class="fas fa-eye"></i> Details
+                                    </button>
+                                    
+                                    {% if order.status == 'pending' %}
+                                    <form action="{{ url_for('process_order', order_id=order.id) }}" method="post" class="d-inline">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-success process-order">
+                                            <i class="fas fa-check"></i> Process
+                                        </button>
+                                    </form>
+                                    {% elif order.status == 'processing' %}
+                                    <form action="{{ url_for('complete_order', order_id=order.id) }}" method="post" class="d-inline">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-primary complete-order">
+                                            <i class="fas fa-shipping-fast"></i> Ship
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-5">
+                    <i class="fas fa-clipboard-list fa-3x text-muted mb-3"></i>
+                    <p>No orders found.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-transparent">
+                <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Understanding the Order Process</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="card bg-dark border-0 h-100">
+                            <div class="card-body">
+                                <h5 class="card-title"><i class="fas fa-search me-2 text-warning"></i>Stock Check</h5>
+                                <p class="card-text">When processing an order, the system automatically checks if you have enough inventory to fulfill it.</p>
+                                <p class="card-text text-muted">If stock is insufficient, an order will be automatically placed with a wholesaler.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card bg-dark border-0 h-100">
+                            <div class="card-body">
+                                <h5 class="card-title"><i class="fas fa-box me-2 text-info"></i>Processing</h5>
+                                <p class="card-text">Once you click "Process", the customer will be notified and the items will be reserved from your inventory.</p>
+                                <p class="card-text text-muted">You can now prepare the order for shipping.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card bg-dark border-0 h-100">
+                            <div class="card-body">
+                                <h5 class="card-title"><i class="fas fa-shipping-fast me-2 text-success"></i>Shipping</h5>
+                                <p class="card-text">Click "Ship" when the order is ready to be sent to the customer. This will notify them that their order is on the way.</p>
+                                <p class="card-text text-muted">The customer will mark the order as "Received" once they get it.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Order Detail Modal -->
+<div class="modal fade" id="orderDetailModal" tabindex="-1" aria-labelledby="orderDetailModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="orderDetailModalLabel">Order Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Order details will be loaded here -->
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2">Loading order details...</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/orders.js') }}"></script>
+{% endblock %}

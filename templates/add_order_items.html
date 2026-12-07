@@ -1,0 +1,260 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="fw-bold">Add Items to Order #{{ order.order_number }}</h1>
+        <p class="text-muted">Total Amount: ${{ order.total_amount|round(2) }}</p>
+    </div>
+    <a href="{{ url_for('orders') }}" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1"></i> Back to Orders
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-md-7">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-transparent">
+                <h5 class="mb-0"><i class="fas fa-cart-plus me-2"></i>Add Product</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('add_order_items', order_id=order.id) }}">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="mb-3">
+                        <label for="product_id" class="form-label">{{ form.product_id.label }}</label>
+                        {{ form.product_id(class="form-control", id="product_select") }}
+                        {% for error in form.product_id.errors %}
+                            <div class="invalid-feedback d-block">{{ error }}</div>
+                        {% endfor %}
+                        
+                        {% if form.product_id.choices|length <= 1 and form.product_id.choices[0][0] == 0 %}
+                            <div class="alert alert-warning mt-2">
+                                <i class="fas fa-exclamation-triangle me-2"></i>
+                                No products are available from this supplier. 
+                                <a href="{{ url_for('place_order') }}" class="alert-link">Try another supplier</a>.
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div id="product-details" class="card mb-3 d-none">
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <p><strong>Category:</strong> <span id="product-category"></span></p>
+                                    <p><strong>Size:</strong> <span id="product-size"></span></p>
+                                    <p><strong>Color:</strong> 
+                                        <span id="product-color-swatch" style="display: inline-block; width: 15px; height: 15px; border-radius: 50%; margin-right: 5px;"></span>
+                                        <span id="product-color"></span>
+                                    </p>
+                                </div>
+                                <div class="col-md-6">
+                                    <p><strong>Gender:</strong> <span id="product-gender"></span></p>
+                                    <p><strong>Pattern:</strong> <span id="product-pattern"></span></p>
+                                    <p><strong>Available:</strong> <span id="product-stock" class="badge bg-success"></span></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="quantity" class="form-label">{{ form.quantity.label }}</label>
+                                {{ form.quantity(class="form-control", min="1", value="1") }}
+                                {% for error in form.quantity.errors %}
+                                    <div class="invalid-feedback d-block">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="unit_price" class="form-label">{{ form.unit_price.label }}</label>
+                                {{ form.unit_price(class="form-control", step="0.01", id="unit_price") }}
+                                {% for error in form.unit_price.errors %}
+                                    <div class="invalid-feedback d-block">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="d-grid">
+                        {{ form.submit(class="btn btn-primary") }}
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-5">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-transparent">
+                <h5 class="mb-0"><i class="fas fa-list me-2"></i>Order Items</h5>
+            </div>
+            <div class="card-body p-0">
+                {% if items %}
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>Quantity</th>
+                                <th>Price</th>
+                                <th>Subtotal</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in items %}
+                            <tr>
+                                <td>
+                                    <div class="d-flex flex-column">
+                                        <span>{{ item.product.name }}</span>
+                                        <small class="text-muted">
+                                            {{ item.product.size }} 
+                                            {% if item.product.color %}
+                                            • {{ item.product.color }}
+                                            {% endif %}
+                                        </small>
+                                    </div>
+                                </td>
+                                <td>{{ item.quantity }}</td>
+                                <td>${{ item.unit_price|round(2) }}</td>
+                                <td>${{ (item.quantity * item.unit_price)|round(2) }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <th colspan="3" class="text-end">Total:</th>
+                                <th>${{ order.total_amount|round(2) }}</th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-shopping-cart fa-3x text-muted mb-3"></i>
+                    <p>No items added to this order yet.</p>
+                </div>
+                {% endif %}
+            </div>
+            <div class="card-footer bg-transparent">
+                <div class="d-grid gap-2">
+                    {% if items %}
+                    <a href="{{ url_for('orders') }}" class="btn btn-success">
+                        <i class="fas fa-check me-1"></i> Complete Order
+                    </a>
+                    {% endif %}
+                    <a href="{{ url_for('orders') }}" class="btn btn-outline-secondary">
+                        Cancel
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const productSelect = document.getElementById('product_select');
+        const productDetails = document.getElementById('product-details');
+        const priceField = document.getElementById('unit_price');
+        
+        // Product data mapping
+        const productData = {
+            {% for inv in supplier_inventory %}
+            {{ inv.product_id }}: {
+                name: "{{ inv.product.name }}",
+                category: "{{ inv.product.category }}",
+                size: "{{ inv.product.size }}",
+                color: "{{ inv.product.color }}",
+                pattern: "{{ inv.product.pattern }}",
+                gender: "{{ inv.product.gender }}",
+                price: {{ inv.product.price }},
+                stock: {{ inv.quantity }}
+            },
+            {% endfor %}
+        };
+        
+        // Set initial unit price if available
+        if (productSelect.value && productData[productSelect.value]) {
+            priceField.value = productData[productSelect.value].price;
+        }
+        
+        productSelect.addEventListener('change', function() {
+            const productId = parseInt(this.value);
+            
+            // Hide form for "No products available"
+            const submitButton = document.querySelector('button[type="submit"]');
+            const quantityField = document.getElementById('quantity');
+            
+            if (productId === 0) {
+                // Disable form inputs
+                submitButton.disabled = true;
+                quantityField.disabled = true;
+                priceField.disabled = true;
+                
+                // Hide product details
+                productDetails.classList.add('d-none');
+                return;
+            } else {
+                // Enable form inputs
+                submitButton.disabled = false;
+                quantityField.disabled = false;
+                priceField.disabled = false;
+            }
+            
+            if (productId && productData[productId]) {
+                const product = productData[productId];
+                
+                // Show details card
+                productDetails.classList.remove('d-none');
+                
+                // Update details
+                document.getElementById('product-category').textContent = formatCategory(product.category);
+                document.getElementById('product-size').textContent = product.size || 'N/A';
+                document.getElementById('product-color').textContent = product.color || 'N/A';
+                document.getElementById('product-pattern').textContent = product.pattern || 'N/A';
+                document.getElementById('product-gender').textContent = formatGender(product.gender);
+                document.getElementById('product-stock').textContent = product.stock + ' in stock';
+                
+                // Set color swatch if available
+                if (product.color) {
+                    const colorSwatch = document.getElementById('product-color-swatch');
+                    colorSwatch.style.backgroundColor = product.color;
+                    colorSwatch.style.display = 'inline-block';
+                } else {
+                    document.getElementById('product-color-swatch').style.display = 'none';
+                }
+                
+                // Set price
+                priceField.value = product.price;
+            } else {
+                productDetails.classList.add('d-none');
+                priceField.value = '';
+            }
+        });
+        
+        // Helper functions to format display values
+        function formatCategory(category) {
+            if (category === 'tshirt') return 'T-Shirt';
+            if (category === 'shoes') return 'Shoes';
+            if (category === 'accessories') return 'Accessories';
+            return category;
+        }
+        
+        function formatGender(gender) {
+            if (gender === 'mens') return "Men's";
+            if (gender === 'womens') return "Women's";
+            if (gender === 'unisex') return "Unisex";
+            return gender;
+        }
+        
+        // Trigger initial change to populate fields if needed
+        const event = new Event('change');
+        productSelect.dispatchEvent(event);
+    });
+</script>
+{% endblock %}
